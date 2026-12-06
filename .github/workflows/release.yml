@@ -42,7 +42,8 @@ jobs:
 
   build-linux-gpu:
     name: Build GPU version (Linux, CUDA)
-    runs-on: ubuntu-latest
+    # Pinned: CUDA 12.5 has no apt packages for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: Install CUDA toolkit
@@ -61,7 +62,8 @@ jobs:
 
   build-windows-gpu:
     name: Build GPU version (Windows, CUDA)
-    runs-on: windows-latest
+    # Pinned: CUDA 12.5 supports MSVC 2017-2022 only; windows-latest ships VS 2025.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - name: Set up MSVC environment
