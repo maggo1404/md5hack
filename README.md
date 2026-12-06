@@ -95,11 +95,27 @@ Or with **MinGW-w64** (gcc on Windows):
 gcc -O3 -std=c99 -o md5hack_cpu.exe src\md5hack_cpu.c
 ```
 
-Prebuilt Windows binaries (`md5hack_cpu-windows-x64.exe`) are attached to each
-[release](../../releases) and to every CI run (see the *Windows version (MSVC)*
-job under [Actions](../../actions)). The GPU/CUDA version is not built for
-Windows here, but the same `main.cu` compiles with `nvcc` on Windows if the
-CUDA toolkit is installed.
+#### GPU version on Windows
+
+The CUDA version also builds on Windows. You need the [CUDA
+toolkit](https://developer.nvidia.com/cuda-downloads) and Visual Studio (MSVC)
+installed, then from the "x64 Native Tools Command Prompt for VS":
+
+```bat
+nvcc -O3 -arch=sm_61 --use_fast_math -cudart static -o md5hack.exe src\main.cu
+md5hack.exe 202cb962ac59075b964b07152d234b70 3
+```
+
+Adjust `-arch=sm_61` to match your GPU (e.g. `sm_75` Turing, `sm_86` Ampere,
+`sm_89` Ada). `-cudart static` links the CUDA runtime statically so the `.exe`
+needs no `cudart64_*.dll` alongside it — only an NVIDIA GPU and driver.
+
+#### Prebuilt binaries
+
+Both CPU and GPU binaries for Linux and Windows are attached to each
+[release](../../releases), and every CI run uploads them as artifacts (see the
+jobs under [Actions](../../actions)). CI compiles the CUDA version to prove it
+builds, but cannot run it — GitHub-hosted runners have no NVIDIA GPU.
 
 ## Project structure
 

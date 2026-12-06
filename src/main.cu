@@ -56,6 +56,11 @@
  *   ./md5hack a906449d5769fa7361d7ecc6aa3f6d28 6    -> finds "123abc"
  */
 
+/* On Windows/MSVC (nvcc host compiler), silence deprecation warnings */
+#ifdef _WIN32
+#  define _CRT_SECURE_NO_WARNINGS 1
+#endif
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -64,6 +69,32 @@
 
 #include "md5_gpu.cuh"
 #include "charset.cuh"
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * PORTABLE MONOTONIC TIMER
+ * ═══════════════════════════════════════════════════════════════════════
+ *
+ * clock_gettime(CLOCK_MONOTONIC) is POSIX-only. On Windows we use
+ * QueryPerformanceCounter instead. monotonic_seconds() returns a
+ * monotonically increasing wall-clock time in seconds (the absolute
+ * origin is arbitrary; only differences are meaningful).
+ */
+#ifdef _WIN32
+#  define WIN32_LEAN_AND_MEAN
+#  include <windows.h>
+static double monotonic_seconds(void) {
+    LARGE_INTEGER freq, counter;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&counter);
+    return (double)counter.QuadPart / (double)freq.QuadPart;
+}
+#else
+static double monotonic_seconds(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+#endif
 
 /* ═══════════════════════════════════════════════════════════════════════
  * KERNEL CONFIGURATION — TUNING FOR GTX 1080 (PASCAL, SM 6.1)
@@ -355,8 +386,7 @@ int main(int argc, char *argv[]) {
      * (wall clock) and is not affected by NTP adjustments or system
      * clock changes.
      */
-    struct timespec t_start, t_now;
-    clock_gettime(CLOCK_MONOTONIC, &t_start);
+    double t_start = monotonic_seconds();
 
     int h_found = 0;
     uint64_t tested = 0;
@@ -393,9 +423,7 @@ int main(int argc, char *argv[]) {
          * (carriage return). fflush is needed because stdout is
          * line-buffered and \r doesn't trigger a flush.
          */
-        clock_gettime(CLOCK_MONOTONIC, &t_now);
-        double elapsed = (t_now.tv_sec - t_start.tv_sec)
-                       + (t_now.tv_nsec - t_start.tv_nsec) * 1e-9;
+        double elapsed = monotonic_seconds() - t_start;
         double speed = tested / elapsed;
         double pct = 100.0 * tested / keyspace;
 
@@ -420,9 +448,7 @@ int main(int argc, char *argv[]) {
         cudaMemcpy(h_result, d_result, length, cudaMemcpyDeviceToHost);
         h_result[length] = '\0';
 
-        clock_gettime(CLOCK_MONOTONIC, &t_now);
-        double elapsed = (t_now.tv_sec - t_start.tv_sec)
-                       + (t_now.tv_nsec - t_start.tv_nsec) * 1e-9;
+        double elapsed = monotonic_seconds() - t_start;
 
         printf("  FOUND: \"%s\"\n", h_result);
         printf("  Time : %.3f seconds\n", elapsed);
