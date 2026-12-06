@@ -26,16 +26,31 @@ Benchmarked on an Intel Core i7-8700K @ 3.70 GHz (CPU) and NVIDIA GeForce GTX 10
 
 ```bash
 # GPU version (requires NVIDIA GPU + CUDA)
-./md5hack <md5_hash> <password_length>
+./md5hack <md5_hash> <length> [--hex] [--prefix STR] [--suffix STR]
 
 # CPU version (runs anywhere)
-./md5hack_cpu <md5_hash> <password_length>
+./md5hack_cpu <md5_hash> <length> [--hex] [--prefix STR] [--suffix STR]
 ```
+
+Both versions share the same command line:
+
+| Argument | Meaning |
+|---|---|
+| `<md5_hash>` | 32-character hex MD5 hash to crack |
+| `<length>` | **total** password length (1–15) |
+| `--hex` | use the `0-9 a-f` charset (16 chars) instead of `a-z A-Z 0-9` |
+| `--prefix STR` | fix the leading characters — only the middle is brute-forced |
+| `--suffix STR` | fix the trailing characters — only the middle is brute-forced |
+
+`--prefix`/`--suffix` reduce the keyspace: with `length 6`, `--prefix AZ`
+and `--suffix 8`, only the 3 middle characters (`AZ???8`) are searched. Their
+characters must belong to the active charset (so with `--hex`, only `0-9 a-f`
+are accepted).
 
 ### Examples
 
 ```bash
-# Crack a 3-digit password
+# Crack a 3-digit password (default charset a-z A-Z 0-9)
 ./md5hack 202cb962ac59075b964b07152d234b70 3
 # → FOUND: "123" (instant)
 
@@ -43,14 +58,27 @@ Benchmarked on an Intel Core i7-8700K @ 3.70 GHz (CPU) and NVIDIA GeForce GTX 10
 ./md5hack a906449d5769fa7361d7ecc6aa3f6d28 6
 # → FOUND: "123abc" (~1.2s on GTX 1080)
 
-# Crack a mixed-case password with digits
-./md5hack 45c6666f0cfa1d37778f7a9ad7f428ca 6
-# → FOUND: "AZE128" (~38s on GTX 1080, 1.5 GH/s)
+# Hex-only password (e.g. a hex token / sub-hash), charset 0-9 a-f
+./md5hack 900150983cd24fb0d6963f7d28e17f72 3 --hex
+# → FOUND: "abc"
+
+# Known first/last characters: search only the middle (pattern "AZ???8")
+./md5hack <hash> 6 --prefix AZ --suffix 8
+
+# Combine: a 4-char hex value whose first two chars are "de" (pattern "de??")
+./md5hack <hash> 4 --hex --prefix de
 ```
 
-### Character set
+### Character sets
 
-The bruteforce covers `a-z A-Z 0-9` (62 characters), giving 62^L total candidates for password length L.
+| Mode | Characters | Size | Keyspace |
+|---|---|---|---|
+| default | `a-z A-Z 0-9` | 62 | 62^M |
+| `--hex` | `0-9 a-f` | 16 | 16^M |
+
+`M` is the number of brute-forced characters, i.e. `length − len(prefix) −
+len(suffix)`. Without a prefix/suffix, `M` equals `length`. The default charset
+gives 62^L total candidates for password length L:
 
 | Length | Keyspace | GPU (GTX 1080) | CPU (single core) |
 |--------|----------|----------------|-------------------|
